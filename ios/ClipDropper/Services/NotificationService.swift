@@ -57,11 +57,12 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
         UNUserNotificationCenter.current().add(request) { _ in }
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list]
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list])
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
+        defer { completionHandler() }
         let info = response.notification.request.content.userInfo
         let action: NotificationAction
         switch response.actionIdentifier {
@@ -77,9 +78,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
         default:
             action = .openHistory
         }
-        lock.lock()
-        let handler = self.handler
-        lock.unlock()
+        let handler = lock.withLock { self.handler }
         handler?(action)
     }
 }
