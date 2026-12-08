@@ -1,0 +1,133 @@
+name: iOS
+
+on:
+  push:
+    branches: ["v2/**", dev]
+    paths:
+      - "ios/**"
+      - "protocol/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - "protocol/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-15' }}
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE_APP="$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -1 || true)"
+          if [ -n "$XCODE_APP" ]; then
+            sudo xcode-select -s "$XCODE_APP"
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: ClipKit tests
+        shell: bash
+        working-directory: ios/Packages/ClipKit
+        run: |
+          set -euo pipefail
+          swift test 2>&1 | tee ../../../clipkit-tests.log
+          grep -E "Test run with [0-9]+ tests" ../../../clipkit-tests.log
+
+      - name: Install XcodeGen
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null; then
+            CACHE_DIR="$HOME/.cache/xcodegen"
+            mkdir -p "$CACHE_DIR"
+            ZIP_FILE="$(mktemp -t xcodegen.XXXXXX).zip"
+            if curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "$ZIP_FILE" "https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip"; then
+              unzip -q -o "$ZIP_FILE" -d "$CACHE_DIR"
+              BIN_PATH="$(find "$CACHE_DIR" -name xcodegen -type f | head -1)"
+              chmod +x "$BIN_PATH"
+              dirname "$BIN_PATH" >> "$GITHUB_PATH"
+            else
+              brew install xcodegen
+            fi
+          fi
+
+      - name: Generate Xcode project
+        shell: bash
+        working-directory: ios
+        env:
+          TEAM_ID: ""
+        run: |
+          set -euo pipefail
+          xcodegen generate
+
+      - name: Build for simulator
+        shell: bash
+        working-directory: ios
+        run: |
+          set -uo pipefail
+          mkdir -p build
+          xcodebuild build \
+            -project ClipDropper.xcodeproj \
+            -scheme ClipDropper \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO > build/xcodebuild.log 2>&1
+          STATUS=$?
+          grep -E "error:|warning: .*(nearly matches|Sendable|isolated|concurrency|deprecated)" build/xcodebuild.log | sort -u | head -300 || true
+          tail -5 build/xcodebuild.log
+          exit $STATUS
+
+      - name: Check localizations
+        shell: bash
+        working-directory: ios
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          xcodebuild -exportLocalizations \
+            -project ClipDropper.xcodeproj \
+            -localizationPath ../l10n \
+            -exportLanguage tr \
+            -sdk iphonesimulator \
+            CODE_SIGNING_ALLOWED=NO > build/l10n.log 2>&1 || { tail -40 build/l10n.log; exit 1; }
+          python3 scripts/check-l10n.py ../l10n
+
+      - name: Capture screenshots
+        shell: bash
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          bash scripts/ci-screenshots.sh build/dd/Build/Products/Debug-iphonesimulator/ClipDropper.app ../screenshots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: ignore
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            clipkit-tests.log
+            ios/build/xcodebuild.log
+            ios/build/l10n.log
+            l10n/
+          if-no-files-found: ignore
