@@ -162,8 +162,6 @@ targets:
     entitlements:
       path: Widgets/Widgets.entitlements
       properties:
-        com.apple.security.application-groups:
-          - group.com.emirhansonmez.clipdropper
         keychain-access-groups:
           - "$(AppIdentifierPrefix)com.emirhansonmez.clipdropper.shared"
     settings:
