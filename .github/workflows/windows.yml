@@ -28,9 +28,9 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
@@ -50,7 +50,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: windows/TestResults
@@ -85,7 +85,7 @@ jobs:
         run: iscc.exe /Qp "/DMyAppVersion=${{ steps.version.outputs.value }}" "/DPublishDir=${{ github.workspace }}\windows\publish" windows\installer\setup.iss
 
       - name: Upload installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ClipDropper-Setup-${{ steps.version.outputs.value }}
           path: windows/installer/output/*.exe
@@ -98,13 +98,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: ClipDropper-Setup-*
           merge-multiple: true
           path: dist
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: dist/*.exe
           generate_release_notes: true

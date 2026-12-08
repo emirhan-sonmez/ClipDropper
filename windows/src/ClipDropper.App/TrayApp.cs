@@ -40,14 +40,14 @@ internal sealed partial class TrayApp : ApplicationContext, IHubHost
 
     public TrayApp(StartupCommand command)
     {
-        _ui.CreateControl();
+        _ = _ui.Handle;
         _pcId = _settings.PcId;
         _pcName = TruncateUtf8(Environment.MachineName, ProtocolIds.MaxNameBytes);
         _certificate = CertificateProvider.LoadOrCreate(_settings, _pcId);
         _certificateFingerprint = CertificateProvider.Fingerprint(_certificate);
         _pairing = new PairingWindow(_pcId, _devices, TimeProvider.System, SecureRandomSource.Instance);
         _hub = new SyncHub(new SyncHubOptions(_pcId, AppPaths.OutgoingTemp), _devices, _pairing, this, TimeProvider.System, SecureRandomSource.Instance, AppLog.Instance);
-        _tray = new NotifyIcon { Text = Strings.AppName, Visible = true };
+        _tray = new NotifyIcon { Text = Strings.AppName, Icon = TrayIcons.LoadTray(TrayState.Idle), Visible = true };
         _toasts = new Toasts(_settings, _tray);
         _tls = new TlsServer(_certificate, _hub, TimeProvider.System);
         _gatt = new GattPeripheral(_hub, InnerCodec.PcInfoJson(new PcInfo(ProtocolIds.Version, Hex.Encode(_pcId), _pcName)));
@@ -98,6 +98,7 @@ internal sealed partial class TrayApp : ApplicationContext, IHubHost
     private void Start(StartupCommand command)
     {
         AppPaths.CleanTemp();
+        CleanStalePartialFiles();
         _toasts.Initialize();
         ApplyShellIntegration();
         _settings.PreferredPort = _tls.Start(_settings.PreferredPort);
@@ -108,7 +109,7 @@ internal sealed partial class TrayApp : ApplicationContext, IHubHost
         _hub.OfferDelivered += offer => _ = OnUiAsync(() => AddRecent("✓ " + offer.Name, null));
         _devices.Changed += RequestStatusUpdate;
         _gatt.StatusChanged += _ => RequestStatusUpdate();
-        _instance.CommandReceived += lines => _ui.BeginInvoke(() => HandleCommand(StartupCommand.FromMessage(lines), lines.Contains("--show")));
+        _instance.CommandReceived += lines => PostToUi(() => HandleCommand(StartupCommand.FromMessage(lines), lines.Contains("--show")));
         _instance.Start();
         _hub.Start();
         NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
@@ -235,7 +236,7 @@ internal sealed partial class TrayApp : ApplicationContext, IHubHost
         {
             return;
         }
-        _ui.BeginInvoke(() =>
+        PostToUi(() =>
         {
             Theme.Refresh();
             _trayState = (TrayState)(-1);
@@ -249,7 +250,7 @@ internal sealed partial class TrayApp : ApplicationContext, IHubHost
     private Task OnUiAsync(Action action)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ui.BeginInvoke(() =>
+        var posted = PostToUi(() =>
         {
             try
             {
@@ -261,7 +262,52 @@ internal sealed partial class TrayApp : ApplicationContext, IHubHost
                 completion.SetException(exception);
             }
         });
+        if (!posted)
+        {
+            completion.TrySetCanceled();
+        }
         return completion.Task;
+    }
+
+    private bool PostToUi(Action action)
+    {
+        if (_ui.IsDisposed || !_ui.IsHandleCreated)
+        {
+            return false;
+        }
+        try
+        {
+            _ui.BeginInvoke(action);
+            return true;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
+        {
+            AppLog.Instance.Warn("UI thread is gone; dropped a UI update", exception);
+            return false;
+        }
+    }
+
+    private void CleanStalePartialFiles()
+    {
+        var folder = _settings.ReceiveFolder;
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+        foreach (var file in Directory.EnumerateFiles(folder, ".clipdropper-*.part"))
+        {
+            try
+            {
+                if (File.GetLastWriteTimeUtc(file) < DateTime.UtcNow.AddHours(-1))
+                {
+                    File.Delete(file);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Instance.Warn($"Could not remove stale partial file {file}", exception);
+            }
+        }
     }
 
     private static async Task RunLoggedAsync(string what, Func<Task> action)

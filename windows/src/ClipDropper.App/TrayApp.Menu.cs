@@ -174,10 +174,7 @@ internal sealed partial class TrayApp
 
     private void RequestStatusUpdate()
     {
-        if (!_ui.IsDisposed)
-        {
-            _ui.BeginInvoke(UpdateStatus);
-        }
+        PostToUi(UpdateStatus);
     }
 
     private void UpdateStatus()

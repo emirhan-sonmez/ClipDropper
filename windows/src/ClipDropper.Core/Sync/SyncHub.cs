@@ -153,9 +153,17 @@ public sealed partial class SyncHub : ISessionHandler, IAsyncDisposable
         {
             _ = DisposeReceiverAsync(receiver);
         }
-        foreach (var pair in _bleSends.Where(p => p.Key.StartsWith(session.Key + "|", StringComparison.Ordinal)).ToList())
+        var prefix = session.Key + "|";
+        foreach (var pair in _bleSends.Where(p => p.Key.StartsWith(prefix, StringComparison.Ordinal)).ToList())
         {
             pair.Value.Cancel();
+        }
+        foreach (var key in _receiveScopes.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+        {
+            if (_receiveScopes.TryRemove(key, out var scope))
+            {
+                scope.Dispose();
+            }
         }
         SessionsChanged?.Invoke();
     }

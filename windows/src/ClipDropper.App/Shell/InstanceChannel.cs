@@ -1,5 +1,4 @@
 using System.IO.Pipes;
-using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using ClipDropper.App.Platform;
@@ -48,8 +47,8 @@ internal sealed class InstanceChannel : IDisposable
         {
             try
             {
-                await using var pipe = NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 0, 0, CurrentUserOnlySecurity());
+                await using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances,
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync(_stop.Token).ConfigureAwait(false);
                 using var reader = new StreamReader(pipe, Encoding.UTF8);
                 var lines = new List<string>();
@@ -68,12 +67,5 @@ internal sealed class InstanceChannel : IDisposable
                 AppLog.Instance.Warn("Instance pipe reset", exception);
             }
         }
-    }
-
-    private static PipeSecurity CurrentUserOnlySecurity()
-    {
-        var security = new PipeSecurity();
-        security.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!, PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance, AccessControlType.Allow));
-        return security;
     }
 }

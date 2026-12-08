@@ -240,4 +240,21 @@ public sealed class HubTests
         Assert.True(first.Transport.Disconnected);
         Assert.Single(fixture.Hub.ConnectedDevices);
     }
+
+    [Fact]
+    public async Task InterruptedBleTransferClearsBusyAndPartialFile()
+    {
+        await using var fixture = new HubFixture();
+        using var iphone = fixture.NewIphone();
+        await iphone.ConnectAsync();
+        iphone.DrainInner();
+        var payload = RandomNumberGenerator.GetBytes(20_000);
+        var offer = new Offer(BlobIds.New(), BlobKinds.File, "partial.bin", "application/octet-stream", payload.Length, B64Url.Encode(SHA256.HashData(payload)));
+        await iphone.SendInnerAsync(InnerCodec.Offer(InnerType.BlobStart, offer));
+        await iphone.SendInnerAsync(InnerCodec.BlobData(Convert.FromHexString(offer.Id), 0, payload.AsSpan(0, ProtocolIds.BlobChunkSize)));
+        Assert.True(fixture.Hub.IsBusy);
+        fixture.Hub.Detach(iphone.SessionKey, "link lost");
+        await iphone.WaitForInnerAsync(_ => !fixture.Hub.IsBusy && Directory.GetFiles(fixture.Host.IncomingFolderFor(BlobKinds.File)).Length == 0);
+        Assert.Empty(fixture.Host.Blobs);
+    }
 }
