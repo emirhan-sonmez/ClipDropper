@@ -1,11 +1,6 @@
 # ============================================================
-# .NET / C# (ClipDropper-Windows)
+# .NET / C# (windows/)
 # ============================================================
-ClipDropper-Windows/bin/
-ClipDropper-Windows/obj/
-ClipDropper-Windows/publish/
-ClipDropper-Windows/installer-output/
-ClipDropper-Windows/redist/
 windows/**/bin/
 windows/**/obj/
 windows/publish/
