@@ -50,8 +50,8 @@ final class BLECentral: NSObject, @unchecked Sendable {
             self.deviceId = deviceId
             self.deviceName = deviceName
             self.pcs = Dictionary(pcs.map { ($0.pcId, $0) }, uniquingKeysWith: { a, _ in a })
-            guard central == nil else { return }
-            central = CBCentralManager(delegate: self, queue: queue, options: [
+            guard self.central == nil else { return }
+            self.central = CBCentralManager(delegate: self, queue: self.queue, options: [
                 CBCentralManagerOptionRestoreIdentifierKey: Self.restoreIdentifier,
                 CBCentralManagerOptionShowPowerAlertKey: false
             ])
