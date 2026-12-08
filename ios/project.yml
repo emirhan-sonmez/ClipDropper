@@ -1,0 +1,187 @@
+name: ClipDropper
+options:
+  bundleIdPrefix: com.emirhansonmez
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+packages:
+  ClipKit:
+    path: Packages/ClipKit
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: "${TEAM_ID}"
+    ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+    VERSIONING_SYSTEM: apple-generic
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    LOCALIZATION_PREFERS_STRING_CATALOGS: "YES"
+    SWIFT_EMIT_LOC_STRINGS: "YES"
+    STRING_CATALOG_GENERATE_SYMBOLS: "NO"
+    ENABLE_PREVIEWS: "NO"
+    CLIP_APP_GROUP: group.com.emirhansonmez.clipdropper
+    CLIP_KEYCHAIN_GROUP: "$(AppIdentifierPrefix)com.emirhansonmez.clipdropper.shared"
+targets:
+  ClipDropper:
+    type: application
+    platform: iOS
+    sources:
+      - path: ClipDropper
+      - path: Shared
+      - path: SharedIntents
+      - path: Resources/Localizable.xcstrings
+    dependencies:
+      - package: ClipKit
+      - target: ShareExtension
+      - target: Widgets
+    info:
+      path: ClipDropper/Info.plist
+      properties:
+        CFBundleDisplayName: ClipDropper
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, tr]
+        LSApplicationCategoryType: public.app-category.productivity
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: Canvas
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UIBackgroundModes: [bluetooth-central]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSBluetoothAlwaysUsageDescription: ClipDropper uses Bluetooth to find your paired PC and keep clipboard sync running, even in the background.
+        NSCameraUsageDescription: ClipDropper uses the camera only to scan the pairing code shown on your PC.
+        NSLocalNetworkUsageDescription: ClipDropper sends photos and files directly to your PC over your local network.
+        NSPhotoLibraryAddUsageDescription: ClipDropper can save images you receive from your PC to your photo library.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.emirhansonmez.clipdropper
+            CFBundleURLSchemes: [clipdropper]
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        ClipAppGroup: "$(CLIP_APP_GROUP)"
+        ClipKeychainGroup: "$(CLIP_KEYCHAIN_GROUP)"
+    entitlements:
+      path: ClipDropper/ClipDropper.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.emirhansonmez.clipdropper
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)com.emirhansonmez.clipdropper.shared"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.emirhansonmez.clipdropper
+        PRODUCT_NAME: ClipDropper
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) CLIP_APP"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+  ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: Shared
+      - path: Resources/Localizable.xcstrings
+    dependencies:
+      - package: ClipKit
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: ClipDropper
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: en
+        NSLocalNetworkUsageDescription: ClipDropper sends photos and files directly to your PC over your local network.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        ClipAppGroup: "$(CLIP_APP_GROUP)"
+        ClipKeychainGroup: "$(CLIP_KEYCHAIN_GROUP)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ShareViewController"
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 30
+              NSExtensionActivationSupportsMovieWithMaxCount: 10
+              NSExtensionActivationSupportsFileWithMaxCount: 20
+    entitlements:
+      path: ShareExtension/ShareExtension.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.emirhansonmez.clipdropper
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)com.emirhansonmez.clipdropper.shared"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.emirhansonmez.clipdropper.share
+        PRODUCT_NAME: ShareExtension
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared/SharedConfig.swift
+      - path: Shared/SharedState.swift
+      - path: SharedIntents
+      - path: Resources/Localizable.xcstrings
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: ClipDropper
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: en
+        ClipAppGroup: "$(CLIP_APP_GROUP)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widgets/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.emirhansonmez.clipdropper
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)com.emirhansonmez.clipdropper.shared"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.emirhansonmez.clipdropper.widgets
+        PRODUCT_NAME: Widgets
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME: WidgetBackground
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+schemes:
+  ClipDropper:
+    build:
+      targets:
+        ClipDropper: all
+    run:
+      config: Debug
+    archive:
+      config: Release

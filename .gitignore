@@ -54,3 +54,8 @@ xcuserdata/
 *.mobileprovision
 *.p8
 fastlane/report.xml
+
+ios/ClipDropper/Info.plist
+ios/ShareExtension/Info.plist
+ios/Widgets/Info.plist
+ios/*/*.entitlements
