@@ -1,0 +1,2 @@
+app_identifier("com.emirhansonmez.clipdropper")
+team_id(ENV["TEAM_ID"]) if ENV["TEAM_ID"] && !ENV["TEAM_ID"].empty?

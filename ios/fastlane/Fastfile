@@ -1,0 +1,80 @@
+require "base64"
+require "shellwords"
+require "fileutils"
+
+default_platform(:ios)
+
+def write_secret_file(name, content_b64)
+  dir = File.join(Dir.home, "clipdropper-signing")
+  FileUtils.mkdir_p(dir, mode: 0o700)
+  path = File.join(dir, name)
+  File.open(path, "wb", 0o600) { |f| f.write(Base64.decode64(content_b64)) }
+  path
+end
+
+TARGETS = {
+  "ClipDropper" => ["com.emirhansonmez.clipdropper", "ClipDropper AppStore", "PROFILE_APP_B64"],
+  "ShareExtension" => ["com.emirhansonmez.clipdropper.share", "ClipDropper Share AppStore", "PROFILE_SHARE_B64"],
+  "Widgets" => ["com.emirhansonmez.clipdropper.widgets", "ClipDropper Widgets AppStore", "PROFILE_WIDGETS_B64"]
+}.freeze
+
+platform :ios do
+  lane :beta do
+    setup_ci
+    team = ENV.fetch("TEAM_ID")
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("APP_STORE_CONNECT_KEY_ID"),
+      issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
+      key_content: ENV.fetch("APP_STORE_CONNECT_KEY_CONTENT"),
+      is_key_content_base64: true,
+      in_house: false
+    )
+
+    latest = latest_testflight_build_number(api_key: api_key, app_identifier: TARGETS["ClipDropper"][0], initial_build_number: 0)
+    increment_build_number(xcodeproj: "ClipDropper.xcodeproj", build_number: (latest + 1).to_s)
+
+    import_certificate(
+      certificate_path: write_secret_file("dist.p12", ENV.fetch("DIST_P12_B64")),
+      certificate_password: ENV.fetch("DIST_P12_PASSWORD"),
+      keychain_name: "fastlane_tmp_keychain",
+      keychain_password: ""
+    )
+
+    TARGETS.each do |target, (bundle, profile, secret)|
+      install_provisioning_profile(path: write_secret_file("#{target}.mobileprovision", ENV.fetch(secret)))
+      update_code_signing_settings(
+        use_automatic_signing: false,
+        path: "ClipDropper.xcodeproj",
+        team_id: team,
+        targets: [target],
+        code_sign_identity: "Apple Distribution",
+        profile_name: profile,
+        bundle_identifier: bundle
+      )
+    end
+
+    xcargs = [
+      "DEVELOPMENT_TEAM=#{team}",
+      "CODE_SIGNING_ALLOWED=YES",
+      "CODE_SIGNING_REQUIRED=YES"
+    ].map { |arg| Shellwords.escape(arg) }.join(" ")
+
+    build_app(
+      project: "ClipDropper.xcodeproj",
+      scheme: "ClipDropper",
+      configuration: "Release",
+      destination: "generic/platform=iOS",
+      export_method: "app-store",
+      export_options: {
+        signingStyle: "manual",
+        teamID: team,
+        provisioningProfiles: TARGETS.values.to_h { |bundle, profile, _| [bundle, profile] }
+      },
+      xcargs: xcargs,
+      clean: true
+    )
+
+    upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+  end
+end

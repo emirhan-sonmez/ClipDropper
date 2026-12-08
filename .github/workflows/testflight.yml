@@ -1,0 +1,115 @@
+name: TestFlight
+
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+
+jobs:
+  beta:
+    concurrency:
+      group: testflight-${{ github.ref }}
+      cancel-in-progress: false
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[testflight]') }}
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-15' }}
+    timeout-minutes: 45
+    steps:
+      - name: Verify required secrets
+        shell: bash
+        env:
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_KEY_CONTENT }}
+          DIST_P12_B64: ${{ secrets.DIST_P12_B64 }}
+          DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+          PROFILE_APP_B64: ${{ secrets.PROFILE_APP_B64 }}
+          PROFILE_SHARE_B64: ${{ secrets.PROFILE_SHARE_B64 }}
+          PROFILE_WIDGETS_B64: ${{ secrets.PROFILE_WIDGETS_B64 }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for var in TEAM_ID APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_CONTENT DIST_P12_B64 DIST_P12_PASSWORD PROFILE_APP_B64 PROFILE_SHARE_B64 PROFILE_WIDGETS_B64; do
+            if [ -z "${!var:-}" ]; then
+              missing+=("$var")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "Missing secrets: ${missing[*]}" >&2
+            echo "Missing signing secrets." >&2
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE_APP="$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -n "$XCODE_APP" ]; then
+            sudo xcode-select -s "$XCODE_APP"
+          fi
+          xcodebuild -version
+
+      - name: Cache XcodeGen
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/xcodegen
+          key: xcodegen-macos-release-v1
+
+      - name: Install XcodeGen
+        shell: bash
+        run: |
+          set -euo pipefail
+          CACHE_DIR="$HOME/.cache/xcodegen"
+          mkdir -p "$CACHE_DIR"
+          BIN_PATH="$(find "$CACHE_DIR" -name xcodegen -type f | head -1 || true)"
+          if [ -z "$BIN_PATH" ]; then
+            ZIP_FILE="$(mktemp -t xcodegen.XXXXXX).zip"
+            if curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "$ZIP_FILE" "https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip"; then
+              unzip -q -o "$ZIP_FILE" -d "$CACHE_DIR"
+              rm -f "$ZIP_FILE"
+              BIN_PATH="$(find "$CACHE_DIR" -name xcodegen -type f | head -1)"
+              chmod +x "$BIN_PATH"
+            else
+              brew install xcodegen
+              BIN_PATH="$(command -v xcodegen)"
+            fi
+          fi
+          dirname "$BIN_PATH" >> "$GITHUB_PATH"
+
+      - name: Generate Xcode project
+        shell: bash
+        env:
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodegen generate
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: ios
+
+      - name: Build and upload to TestFlight
+        shell: bash
+        working-directory: ios
+        env:
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_KEY_CONTENT }}
+          DIST_P12_B64: ${{ secrets.DIST_P12_B64 }}
+          DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+          PROFILE_APP_B64: ${{ secrets.PROFILE_APP_B64 }}
+          PROFILE_SHARE_B64: ${{ secrets.PROFILE_SHARE_B64 }}
+          PROFILE_WIDGETS_B64: ${{ secrets.PROFILE_WIDGETS_B64 }}
+        run: |
+          set -euo pipefail
+          bundle exec fastlane ios beta
