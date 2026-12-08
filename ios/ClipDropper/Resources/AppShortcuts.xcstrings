@@ -1,0 +1,46 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Send clipboard to PC with ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName} ile panoyu bilgisayara gönder",
+              "${applicationName} ile panoyu gönder"
+            ]
+          }
+        }
+      }
+    },
+    "${applicationName} send clipboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName} panoyu gönder"
+            ]
+          }
+        }
+      }
+    },
+    "Send text to PC with ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "tr": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName} ile bilgisayara metin gönder"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

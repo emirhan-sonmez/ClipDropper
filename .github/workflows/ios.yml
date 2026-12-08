@@ -91,6 +91,20 @@ jobs:
           tail -5 build/xcodebuild.log
           exit $STATUS
 
+      - name: Check localizations
+        shell: bash
+        working-directory: ios
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          xcodebuild -exportLocalizations \
+            -project ClipDropper.xcodeproj \
+            -localizationPath ../l10n \
+            -exportLanguage tr \
+            -sdk iphonesimulator \
+            CODE_SIGNING_ALLOWED=NO > build/l10n.log 2>&1 || { tail -40 build/l10n.log; exit 1; }
+          python3 scripts/check-l10n.py ../l10n
+
       - name: Capture screenshots
         shell: bash
         working-directory: ios
@@ -114,4 +128,6 @@ jobs:
           path: |
             clipkit-tests.log
             ios/build/xcodebuild.log
+            ios/build/l10n.log
+            l10n/
           if-no-files-found: ignore
