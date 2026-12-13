@@ -30,19 +30,44 @@ extension AppModel {
 
     func receiveText(_ text: String, from pcId: Data) {
         let name = pcName(pcId)
-        if settings.autoCopy {
-            pasteboard.setText(text)
-        }
+        let copied = settings.autoCopy && copyOrDefer(.text(text))
         let isLink = Storage.isURL(text)
         history.add(HistoryItem(id: UUID(), kind: isLink ? .link : .text, incoming: true, date: Date(), pcName: name, text: String(text.prefix(200_000))))
         publishSharedState()
         announceIncoming(
-            title: settings.autoCopy ? String(localized: "Copied from \(name)") : String(localized: "Text from \(name)"),
-            body: String(text.prefix(180)),
+            title: copied ? String(localized: "Copied from \(name)") : String(localized: "Text from \(name)"),
+            body: settings.autoCopy && !copied ? String(localized: "Tap to copy: \(String(text.prefix(160)))") : String(text.prefix(180)),
             category: isLink ? NotificationService.linkCategory : NotificationService.textCategory,
             info: isLink ? ["link": text.trimmingCharacters(in: .whitespacesAndNewlines)] : [:],
             attachment: nil
         )
+    }
+
+    func copyOrDefer(_ item: PendingCopy) -> Bool {
+        guard BackgroundActivity.isActive else {
+            pendingCopy = item
+            return false
+        }
+        pendingCopy = nil
+        write(item)
+        return true
+    }
+
+    func applyPendingCopy() {
+        guard let item = pendingCopy else { return }
+        pendingCopy = nil
+        write(item)
+        Haptics.success()
+        showToast(String(localized: "Copied"))
+    }
+
+    private func write(_ item: PendingCopy) {
+        switch item {
+        case .text(let text):
+            pasteboard.setText(text)
+        case .image(let url, let type):
+            pasteboard.setImage(file: url, type: type)
+        }
     }
 
     func announceIncoming(title: String, body: String, category: String, info: [String: String], attachment: URL?) {
@@ -175,15 +200,13 @@ extension AppModel {
             } catch {
                 return
             }
-            if settings.autoCopy {
-                pasteboard.setImage(file: stored, type: UTType(mimeType: offer.mime) ?? .png)
-            }
+            let copied = settings.autoCopy && copyOrDefer(.image(stored, UTType(mimeType: offer.mime) ?? .png))
             let location = "history/\(stored.lastPathComponent)"
             history.add(HistoryItem(id: UUID(), kind: .image, incoming: true, date: Date(), pcName: name, fileName: offer.name, location: location, size: offer.size))
             publishSharedState()
             announceIncoming(
-                title: settings.autoCopy ? String(localized: "Image copied from \(name)") : String(localized: "Image from \(name)"),
-                body: offer.name,
+                title: copied ? String(localized: "Image copied from \(name)") : String(localized: "Image from \(name)"),
+                body: settings.autoCopy && !copied ? String(localized: "Tap to copy the image") : offer.name,
                 category: NotificationService.imageCategory,
                 info: ["location": location],
                 attachment: stored

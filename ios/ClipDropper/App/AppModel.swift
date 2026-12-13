@@ -1,3 +1,4 @@
+import UniformTypeIdentifiers
 import SwiftUI
 import Observation
 import WidgetKit
@@ -53,6 +54,11 @@ struct Toast: Identifiable, Equatable {
     let message: String
 }
 
+enum PendingCopy {
+    case text(String)
+    case image(URL, UTType)
+}
+
 enum HomeAction: Equatable {
     case sendClipboard
 }
@@ -73,6 +79,7 @@ final class AppModel {
     var pairing: PairingState = .idle
     var transfers: [TransferItem] = []
     var clipboardHint: ClipboardHint?
+    var pendingCopy: PendingCopy?
     var toast: Toast?
     var pendingOutbox = 0
     var showPairSheet = false
@@ -138,6 +145,7 @@ final class AppModel {
         pairedPCs = CredentialStore.pairedPCs()
         ble.checkHealth()
         refreshOutboxCount()
+        applyPendingCopy()
         refreshClipboardHint()
         Task { await checkLAN() }
         Task { await flushOutbox(force: true) }
